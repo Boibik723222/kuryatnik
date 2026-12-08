@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Курятник · 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1c2429;color:#f5f2e8;font:16px/1.4 system-ui,sans-serif}main{max-width:700px;margin:auto;padding:18px}h1{font-size:24px;margin:0 0 12px}model-viewer{width:100%;height:min(58vh,510px);background:radial-gradient(ellipse at 50% 75%,#817966,#515858 50%,#303b40 90%);border:1px solid #79909a55}fieldset{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:14px 0}legend{color:#b3c9d0;margin-bottom:5px}button{font:inherit;color:inherit;background:#37454c;border:1px solid #788b93;padding:9px 14px;cursor:pointer}button[aria-pressed=true]{background:#506a47;border-color:#c1d598}button:disabled{opacity:.5;cursor:default}#state{color:#c6d8dc;min-height:1.4em}
+.feed-grain{width:5px;height:3px;border-radius:70% 44% 64%;pointer-events:none;background:#d7ac62;box-shadow:0 1px 2px #201c16aa}
+.feed-grain:not([hidden]){display:block}
+html{--stage-height:clamp(155px,46dvh,440px);scroll-padding-top:calc(var(--stage-height) + 65px)}
+.stage-view{position:sticky;top:0;z-index:2;background:#1c2429;padding:8px 0}
+.stage-view model-viewer{display:block;height:var(--stage-height)}
+</style>
+<main><div class="stage-view"><h1 id="name">Цыплёнок</h1>
+<model-viewer id="bird" camera-controls touch-action="pan-y" shadow-intensity=".83" shadow-softness=".64" animation-crossfade-duration="140" autoplay interaction-prompt="none">
+  <span class="feed-grain" slot="hotspot-feed-1" data-position="-.015 .004 .181" hidden aria-hidden="true"></span>
+  <span class="feed-grain" slot="hotspot-feed-2" data-position="-.029 .004 .170" hidden aria-hidden="true"></span>
+  <span class="feed-grain" slot="hotspot-feed-3" data-position="-.033 .004 .154" hidden aria-hidden="true"></span>
+</model-viewer></div>
+<fieldset id="age"><legend>Возраст</legend></fieldset>
+<fieldset id="breed"><legend>Порода</legend></fieldset>
+<form id="genes"><label>Сид яйца <input id="seed" maxlength="64" required autocomplete="off" style="font:inherit;width:11em;padding:8px"></label> <button>Применить</button> <button type="button" id="roll">Новый сид</button></form>
+<p id="state" role="status"></p>
+<label><input type="checkbox" id="gestures"> Взаимодействовать касанием (тап или поглаживание)</label>
+<fieldset id="home" disabled><legend>Состояния дома</legend></fieldset>
+<fieldset id="care" disabled><legend>Уход и реакции</legend></fieldset>
+<fieldset id="games" disabled><legend>Дорога и уклонение</legend></fieldset>
+<fieldset id="flight" disabled><legend>Рогатка</legend></fieldset>
+<fieldset id="skills" disabled><legend>Предпросмотр наград за уровень</legend></fieldset>
+<p id="motion" role="status"></p></main>
+<script type="module">
+import './vendor/model-viewer.min.js';
+import {breeds, stages, showBird} from './birds.js?v=motion3';
+import {appearance,colors,patterns,marks} from './bird-genetics.js';
+const bird=document.querySelector('#bird'), note=document.querySelector('#state');
+const grains=[...bird.querySelectorAll('.feed-grain')].map((element,i)=>({
+  element, position:element.dataset.position.split(' ').map(Number), contact:[1.73,2.13,2.9][i]
+}));
+const controls=['home','care','games','flight','skills'].map(id=>document.getElementById(id));
+const gestures=document.querySelector('#gestures'), motion=document.querySelector('#motion');
+let active='idle', homeState='idle', taps=0, lastTap=0, pointer=null, loaded=false, afterRise=null;
+const actions={
+  idle:['Покой','Idle'],sleep:['Сон','Sleep'],feed:['Покормить','Feed','idle'],
+  playLeft:['Поиграть · налево','PlayLeft','idle'],playRight:['Поиграть · направо','PlayRight','idle'],
+  hungryEnter:['Голод','HungryEnter','hungry'],hungry:['Голод','Hungry'],hungryRise:['Встаёт','HungryRise','idle'],
+  tiredEnter:['Усталость','TiredEnter','tired'],tired:['Усталость','Tired'],tiredRise:['Встаёт','TiredRise','idle'],
+  sulkEnter:['Обида','SulkEnter','sulk'],sulk:['Обида','Sulk'],
+  stroke:['Погладить','Stroke','idle'],tap:['Тычок','Tap','idle'],
+  sulkStroke:['Обиженно взмахивает крыльями','SulkStroke','sulk'],
+  sulkTap:['Обиженно клюёт','SulkTap','sulk'],
+  run:['Бег','Run'],flightDemo:['Взлёт','TakeOff','glide'],
+  glide:['Планирование','Glide'],flap:['Взмах','Flap','glide'],land:['Посадка','Land','idle'],
+  trail:['Ур. 2 · По следам','PlayRight','idle'],bow:['Ур. 3 · Поклон','Bow','idle'],
+  salute:['Ур. 4 · Салют крыльями','Salute','bow']
+};
+const homeKeys=['idle','sleep','hungry','tired','sulk'];
+const airborne=['flightDemo','glide','flap','land'];
+const wide=['playLeft','playRight','trail','tap','feed'];
+let framing='home';
+function frameMotion(key){
+  const mode=airborne.includes(key)?'flight':wide.includes(key)?key:'home';
+  if(mode===framing)return;
+  framing=mode;
+  const {theta,phi}=bird.getCameraOrbit();
+  const {height,width}=bird.getBoundingClientRect();
+  const modelHeight=bird.getDimensions().y;
+  const distance=mode==='flight'?3.5:mode==='feed'?2.85:3.3;
+  const radius=mode==='home'?'auto':(modelHeight*distance*Math.max(1,height/width))+'m';
+  bird.maxCameraOrbit=mode==='home'?'auto':'auto auto '+radius;
+  bird.cameraOrbit=theta+'rad '+phi+'rad '+radius;
+  const runOffset={playLeft:-.37,playRight:.37,trail:.37}[mode];
+  bird.cameraTarget=mode==='flight'?'auto '+modelHeight*.71+'m auto':
+    mode==='feed'?'auto '+modelHeight*.44+'m '+modelHeight*.08+'m':
+    runOffset?modelHeight*runOffset+'m auto 0m':'auto auto auto';
+}
+let playbackRevision=0;
+function trackGrains(revision){
+  if(revision!==playbackRevision||active!=='feed'||!loaded)return;
+  for(const {element,contact} of grains){
+    if(element.hidden||bird.currentTime<contact)continue;
+    element.hidden=true;
+  }
+  if(grains.some(({element})=>!element.hidden))requestAnimationFrame(()=>trackGrains(revision));
+}
+async function perform(key,fromButton=false){
+  if(!loaded)return;
+  if(active.endsWith('Rise')){
+    afterRise={key,fromButton};
+    return;
+  }
+  const resting=['hungry','tired'].find(state=>active===state||active===state+'Enter');
+  if(resting&&key!==resting){
+    afterRise={key,fromButton};
+    key=resting+'Rise';
+  }
+  if(fromButton&&['sulk','hungry','tired'].includes(key)&&homeState!==key)key+='Enter';
+  if(homeState==='sulk'&&key==='stroke')key='sulkStroke';
+  if(homeState==='sulk'&&key==='tap')key='sulkTap';
+  if(fromButton&&homeState==='sleep'&&['stroke','tap'].includes(key))return;
+  const revision=++playbackRevision;
+  const now=performance.now();
+  if(key==='tap'){
+    taps=now-lastTap<1300?taps+1:1;lastTap=now;
+    if(taps>=3){key='sulkEnter';taps=0}
+  }else if(key!=='idle'||fromButton)taps=0;
+  if(homeKeys.includes(key))homeState=key;
+  if(key==='sulkEnter')homeState='sulk';
+  active=key;
+  for(const {element} of grains)element.hidden=key!=='feed';
+  frameMotion(key);
+  const [label,clip,next]=actions[key];
+  bird.animationName=clip;
+  await bird.updateComplete;
+  if(!loaded||revision!==playbackRevision)return;
+  bird.timeScale=1;
+  bird.currentTime=0;bird.play({repetitions:next?1:Infinity});
+  if(key==='feed')requestAnimationFrame(()=>trackGrains(revision));
+  motion.textContent=label;
+  const selected=key.startsWith('sulk')?'sulk':key.replace(/Enter$/,'');
+  controls.forEach(group=>group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.value===selected)));
+}
+for(const [i,keys] of [homeKeys,['feed','playLeft','playRight','stroke','tap'],
+  ['run'],['flightDemo','glide','flap','land'],['trail','bow','salute']].entries()){
+  for(const key of keys){const b=document.createElement('button');b.value=key;b.textContent=actions[key][0];
+    b.onclick=()=>perform(key,true);controls[i].append(b)}
+}
+gestures.onchange=()=>{pointer=null;bird.toggleAttribute('camera-controls',!gestures.checked);
+  bird.style.touchAction=gestures.checked?'none':''};
+bird.addEventListener('pointerdown',e=>{
+  if(!loaded||!gestures.checked||!e.isPrimary||homeState==='sleep'||!bird.positionAndNormalFromPoint(e.clientX,e.clientY))return;
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,length:0};bird.setPointerCapture(e.pointerId)
+});
+bird.addEventListener('pointermove',e=>{if(pointer?.id!==e.pointerId)return;
+  pointer.length+=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y);pointer.x=e.clientX;pointer.y=e.clientY});
+bird.addEventListener('pointerup',e=>{if(pointer?.id!==e.pointerId)return;
+  const length=pointer.length;pointer=null;if(length>=24)perform('stroke');else if(length<9)perform('tap')});
+bird.addEventListener('pointercancel',()=>{pointer=null});
+const query=new URLSearchParams(location.search);
+let breed=Object.hasOwn(breeds,query.get('breed'))?query.get('breed'):'catalana';
+let stage=Object.hasOwn(stages,query.get('stage'))?query.get('stage'):'chick';
+const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
+const seedInput=document.querySelector('#seed');
+let seed=query.get('seed')?.trim().slice(0,64)||newSeed(), sequence=0;
+document.querySelector('#genes').onsubmit=e=>{e.preventDefault();seed=seedInput.value.trim()||newSeed();update()};
+document.querySelector('#roll').onclick=()=>{seed=newSeed();update()};
+function options(id, values, choose) {
+  const box=document.querySelector('#'+id);
+  for(const [key,title] of Object.entries(values)){const b=document.createElement('button');b.textContent=title;b.value=key;b.onclick=()=>{choose(key);update()};box.append(b)}
+}
+async function update(){
+  const revision=++sequence;
+  seedInput.value=seed;
+  const url=new URL(location.href);
+  for(const [k,v] of Object.entries({seed,stage,breed}))url.searchParams.set(k,v);
+  history.replaceState(null,'',url);
+  document.querySelector('#name').textContent=stage==='chick'?stages.chick:breeds[breed]+' · '+stages[stage];
+  for(const b of document.querySelectorAll('#age button')) b.setAttribute('aria-pressed',b.value===stage);
+  for(const b of document.querySelectorAll('#breed button')){b.disabled=stage==='chick';b.setAttribute('aria-pressed',stage!=='chick'&&b.value===breed)}
+  note.textContent='Загрузка модели…';loaded=false;pointer=null;motion.textContent='';controls.forEach(g=>g.disabled=true);
+  afterRise=null;active='idle';
+  for(const {element} of grains)element.hidden=true;
+  try{await showBird(bird,breed,stage,seed)}catch{if(revision===sequence)note.textContent='Не удалось подготовить окрас. Обнови страницу.'}
+}
+function ready(){const g=appearance(seed);
+  note.textContent=stage==='chick'?'Цветное пятнышко '+marks[g.pattern]+'.':
+    [colors[g.color][0],patterns[g.pattern],g.collar?'тёмное ожерелье':'',g.tips?'светлые концы перьев':''].filter(Boolean).join(' · ');
+  bird.cameraTarget='auto auto auto';bird.maxCameraOrbit='auto';framing='home';
+  const scale=stage==='chick'?.42:1;
+  for(const {element,position} of grains){
+    bird.updateHotspot({name:element.slot,position:position.map(v=>v*scale+'m').join(' ')});
+  }
+  loaded=true;controls.forEach(g=>g.disabled=false);perform('idle')}
+bird.addEventListener('load',ready);
+bird.addEventListener('error',()=>{note.textContent='Не удалось показать 3D. Проверь поддержку WebGL и подключение.';loaded=false;controls.forEach(g=>g.disabled=true)});
+bird.addEventListener('finished',()=>{
+  if(active.endsWith('Rise')){
+    const queued=afterRise;
+    afterRise=null;active=homeState='idle';
+    perform(queued?.key??'idle',queued?.fromButton);
+    return;
+  }
+  const next=actions[active][2];
+  if(next)perform(next);
+});
+options('age',stages,v=>stage=v);options('breed',breeds,v=>breed=v);update();
+</script></html>

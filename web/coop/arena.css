@@ -1,0 +1,22 @@
+:host { display:block; height:100%; color:#f7f5ee; font:14px/1.4 Inter, sans-serif; color-scheme:dark; }
+.app, .screen { width:100%; min-height:0; height:100%; }
+.screen[hidden], [hidden] { display:none !important; }
+.app { background:linear-gradient(155deg,#334243,#182529 85%); box-shadow:none; }
+.round-header,.controls { background:linear-gradient(#2c3334d9,#262d30d9),url('./assets/contours.svg') center / 100% auto,#354044; }
+.round-header { padding-top:max(12px,var(--safe-top,0px)); }
+.controls { padding-bottom:max(12px,var(--safe-bottom,0px)); }
+.round-header h1 { font-family:'Roboto Condensed',sans-serif; font-weight:700; font-size:clamp(23px,6vw,32px); }
+#round { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; }
+.field-slot { display:flex; align-items:center; justify-content:center; container-type:size; }
+.stage { width:min(calc(100% - 32px),calc(100cqh * 358 / 497)); margin:0; flex:none;
+  aspect-ratio:358 / 497; height:auto; min-height:0; max-height:none; }
+.stage .arena-bird { position:absolute; display:block; pointer-events:none; user-select:none; background:transparent; --poster-color:transparent; }
+.round-status { flex:none; }
+.controls { margin-top:auto; }
+#game-hint { min-height:3em; }
+#game-cue { z-index:2; max-width:95%; white-space:normal; }
+@media (max-height:620px) { .round-header{padding-block:7px}.round-status{min-height:35px;padding-block:4px}.controls{padding-block:7px}.controls p{margin-bottom:4px} }
+
+.stage canvas { z-index:1; background:transparent; }
+.stage .arena-bird { z-index:2; }
+#game-cue { z-index:3; }

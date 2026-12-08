@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Курятник · Мини-игры</title>
+  <link rel="stylesheet" href="./arcade.css">
+</head>
+<body>
+  <main class="app">
+    <section id="menu" class="screen">
+      <header class="topbar"><span>КУРЯТНИК</span><strong>МИНИ-ИГРЫ</strong></header>
+      <div class="menu-body"><h1>Игры</h1>
+        <button class="banner road" data-game="road"><span><strong>Перебеги дорогу</strong><small>4, 6 и 10 полос · управление свайпами</small></span><b aria-hidden="true">›</b></button>
+        <button class="button endless-launch" id="endless-launch" data-game="endless" hidden>Бесконечная дорога <span aria-hidden="true">›</span></button>
+        <button class="banner sling" data-game="sling"><span><strong>Полёт с рогатки</strong><small>Цель 45 м · бонусы на трассе</small></span><b aria-hidden="true">›</b></button>
+        <button class="banner dodge" data-game="dodge"><span><strong>Увернись</strong><small>100 баллов за секунду · яйца и опасности</small></span><b aria-hidden="true">›</b></button>
+      </div>
+    </section>
+    <section id="round" class="screen" hidden>
+      <header class="round-header">
+        <div><h1 id="game-title"></h1><p id="game-goal"></p></div>
+        <div class="round-actions">
+          <button class="button" id="game-help" aria-label="Как играть" title="Как играть">?</button>
+          <button class="button" id="pause">Пауза</button>
+        </div>
+      </header>
+      <div class="round-status"><span id="status-label"></span><strong id="status-value"></strong></div>
+      <div class="field-slot"><div class="stage"><canvas id="arena" width="716" height="994" tabindex="0" aria-label="Игровое поле"></canvas><div id="game-cue" role="status" hidden></div></div></div>
+      <footer class="controls">
+        <p id="game-hint"></p>
+        <div id="game-buttons"></div>
+      </footer>
+    </section>
+    <section id="result" class="screen result-screen" hidden>
+      <header class="topbar"><button class="back" id="result-back">‹ К играм</button><strong>РЕЗУЛЬТАТ</strong></header>
+      <div class="result-center">
+        <article class="result-card" data-tone="win">
+          <div class="ribbon">
+            <div><strong id="result-score"></strong><small id="result-unit"></small></div>
+            <div><strong id="result-time"></strong><small>В раунде</small></div>
+          </div>
+          <div class="portrait"><img src="./assets/chick.png" alt="Искра"></div>
+          <div class="pet"><span aria-hidden="true">◆</span> Искра</div>
+          <div class="result-detail"><h2 id="result-title"></h2><p id="result-subtitle"></p></div>
+        </article>
+      </div>
+      <footer class="controls"><div class="result-actions"><button class="button" id="other-games">К играм</button><button class="button primary" id="retry">Повторить</button></div></footer>
+    </section>
+    <dialog id="dialog">
+      <div class="dialog-body">
+        <h2 id="dialog-title"></h2><p id="dialog-text"></p>
+        <label id="skip-option"><input id="skip" type="checkbox"> Больше не показывать обучение</label>
+        <button class="button dialog-help" id="dialog-help" hidden>Как играть</button>
+        <div class="dialog-actions"><button class="button" id="dialog-back"></button><button class="button primary" id="dialog-go"></button></div>
+      </div>
+    </dialog>
+  </main>
+  <script type="module" src="./arcade.mjs"></script>
+</body>
+</html>
