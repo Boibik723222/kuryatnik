@@ -1,7 +1,7 @@
 import { advance, newSave } from './pet.mjs';
 
-export function progressKey(appPath) {
-  const path = appPath.replace(/\/$/, '');
+export function progressKey(moduleUrl) {
+  const path = new URL('../', moduleUrl).pathname.replace(/\/$/, '');
   return 'kuryatnik.pet.v1' + (path ? ':' + path : '');
 }
 

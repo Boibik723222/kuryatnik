@@ -1,6 +1,6 @@
 import { applyProgress, progressKey } from './progress.mjs';
 
-const key = progressKey(new URL('../../', import.meta.url).pathname);
+const key = progressKey(import.meta.url);
 export const uniqueId = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-');
 let memory, queue = Promise.resolve();
 let storage;
